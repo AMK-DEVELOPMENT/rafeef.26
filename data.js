@@ -96,31 +96,31 @@ window.RAFIF_DATA = {
      ========================================================== */
   "defaultSizes": [
     {
-      "label": "صغير",
+      "label": "Small",
       "from": 55,
       "to": 80,
       "note": ""
     },
     {
-      "label": "ميديام",
+      "label": "Medium",
       "from": 80,
       "to": 100,
       "note": ""
     },
     {
-      "label": "لارج",
+      "label": "Large",
       "from": 100,
       "to": 120,
       "note": ""
     },
     {
-      "label": "إكس لارج",
+      "label": "X Large",
       "from": 120,
       "to": 140,
       "note": ""
     },
     {
-      "label": "إكس إكس لارج",
+      "label": "XX Large",
       "from": 140,
       "to": 165,
       "note": ""
