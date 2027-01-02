@@ -52,23 +52,101 @@
    ========================================================== */
 
 :root{
-  --navy:#1A2A3A;
-  --copper:#C67B5C;
-  --ash:#B9AEA2;
 
-  --line:rgba(198,123,92,.30);
-  --line-soft:rgba(198,123,92,.16);
-  --line-strong:rgba(198,123,92,.62);
-  --ink-line:rgba(26,42,58,.30);
-  --ink-line-strong:rgba(26,42,58,.62);
-  --veil:rgba(26,42,58,.55);
+  /* --------------------------------------------------------
+     المظهر
+     كل لون أو خط في الموقع ليه متغير هنا، والقيمة اللي جنبه
+     هي الشكل الحالي. لوحة الإدارة بتغيّر المتغيرات دي،
+     فالموقع كله بيتغيّر من غير ما نلمس ملف الستايل.
+     -------------------------------------------------------- */
+
+  --t-page-bg:#1A2A3A;
+  --t-page-text:#C67B5C;
+
+  --t-nav-bg:#1A2A3A;
+  --t-nav-link:#C67B5C;
+  --t-nav-active-bg:#C67B5C;
+  --t-nav-active-text:#1A2A3A;
+  --t-brand:#C67B5C;
+
+  --t-hero-badge-bg:#1A2A3A;
+  --t-hero-badge-text:#C67B5C;
+  --t-hero-title:#B9AEA2;
+  --t-hero-accent:#C67B5C;
+  --t-hero-lede:#C67B5C;
+  --t-hero-size:3.6rem;
+  --t-hero-weight:700;
+
+  --t-btn-primary-bg:#C67B5C;
+  --t-btn-primary-text:#1A2A3A;
+  --t-btn-secondary-text:#C67B5C;
+  --t-btn-secondary-border:#C67B5C;
+
+  --t-heading:#B9AEA2;
+  --t-h2-size:2.2rem;
+  --t-h2-weight:700;
+  --t-eyebrow:#C67B5C;
+  --t-body:#C67B5C;
+  --t-body-size:1.03rem;
+
+  --t-card-bg:#1A2A3A;
+  --t-card-border:#C67B5C;
+  --t-card-title:#C67B5C;
+  --t-card-text:#C67B5C;
+
+  --t-feature-bg:#C67B5C;
+  --t-feature-text:#1A2A3A;
+
+  --t-step-bg:#1A2A3A;
+  --t-step-text:#C67B5C;
+
+  --t-cta-bg:#C67B5C;
+  --t-cta-text:#1A2A3A;
+  --t-cta-btn-bg:#1A2A3A;
+  --t-cta-btn-text:#C67B5C;
+
+  --t-bar-bg:#C67B5C;
+  --t-bar-text:#1A2A3A;
+  --t-bar-btn-bg:#1A2A3A;
+  --t-bar-btn-text:#C67B5C;
+
+  --t-contact-bg:#C67B5C;
+  --t-contact-text:#1A2A3A;
+  --t-info-bg:#1A2A3A;
+  --t-info-text:#C67B5C;
+
+  --t-footer-bg:#C67B5C;
+  --t-footer-text:#1A2A3A;
+
+  --t-admin-bg:#1A2A3A;
+  --t-admin-panel:#213447;
+  --t-admin-text:#C67B5C;
+  --t-admin-accent:#C67B5C;
+
+  --t-font-body:"Cairo";
+  --t-font-display:"Ruqaa";
+
+  --t-accent-rgb:198,123,92;
+  --t-base-rgb:26,42,58;
+
+  /* أسماء الألوان القديمة بقت بتشاور على متغيرات المظهر. */
+  --navy:var(--t-page-bg);
+  --copper:var(--t-page-text);
+  --ash:var(--t-hero-title);
+
+  --line:rgba(var(--t-accent-rgb),.30);
+  --line-soft:rgba(var(--t-accent-rgb),.16);
+  --line-strong:rgba(var(--t-accent-rgb),.62);
+  --ink-line:rgba(var(--t-base-rgb),.30);
+  --ink-line-strong:rgba(var(--t-base-rgb),.62);
+  --veil:rgba(var(--t-base-rgb),.55);
 
   --radius:20px;
   --radius-sm:14px;
   --radius-xs:10px;
 
-  --font:"Cairo",system-ui,"Segoe UI",Tahoma,sans-serif;
-  --font-display:"Ruqaa","Cairo",serif;
+  --font:var(--t-font-body),system-ui,"Segoe UI",Tahoma,sans-serif;
+  --font-display:var(--t-font-display),"Cairo",serif;
 
   --ease:cubic-bezier(.22,.61,.36,1);
   --nav-h:84px;
@@ -92,10 +170,10 @@ html{-webkit-text-size-adjust:100%}
 
 body{
   margin:0;
-  background:var(--navy);
-  color:var(--copper);
+  background:var(--t-page-bg);
+  color:var(--t-body);
   font-family:var(--font);
-  font-size:clamp(1rem,.3vw + .94rem,1.06rem);
+  font-size:var(--t-body-size);
   font-weight:500;
   line-height:1.8;
   text-align:right;
@@ -192,7 +270,7 @@ h3{font-size:clamp(1.1rem,1.1vw,1.3rem)}
   margin-bottom:clamp(22px,3vw,34px);
 }
 
-.section-head h2{margin-top:14px;color:var(--ash)}
+.section-head h2{margin-top:14px;color:var(--t-heading);font-size:var(--t-h2-size);font-weight:var(--t-h2-weight)}
 .section-head p{margin-top:10px;font-size:1.02rem}
 
 .page-head{
@@ -205,7 +283,7 @@ h3{font-size:clamp(1.1rem,1.1vw,1.3rem)}
   margin-bottom:clamp(24px,3vw,38px);
 }
 
-.page-head h1{margin-top:14px;color:var(--ash)}
+.page-head h1{margin-top:14px;color:var(--t-heading);font-size:var(--t-h2-size);font-weight:var(--t-h2-weight)}
 .page-head p{margin-top:10px;max-width:62ch}
 
 .page-mark{
@@ -270,7 +348,7 @@ h3{font-size:clamp(1.1rem,1.1vw,1.3rem)}
   position:sticky;
   top:0;
   z-index:100;
-  background:var(--navy);
+  background:var(--t-nav-bg);
   border-bottom:1px solid var(--line);
 }
 
@@ -427,17 +505,17 @@ h3{font-size:clamp(1.1rem,1.1vw,1.3rem)}
 .btn:active{transform:translateY(1px)}
 
 .btn-accent{
-  background:var(--copper);
-  color:var(--navy);
-  border-color:var(--copper);
+  background:var(--t-btn-primary-bg);
+  color:var(--t-btn-primary-text);
+  border-color:var(--t-btn-primary-bg);
 }
 
 .btn-accent:hover{background:transparent;color:var(--copper)}
 
 .btn-line{
   background:transparent;
-  color:var(--copper);
-  border-color:var(--line-strong);
+  color:var(--t-btn-secondary-text);
+  border-color:var(--t-btn-secondary-border);
 }
 
 .btn-line:hover{background:var(--copper);color:var(--navy);border-color:var(--copper)}
@@ -466,7 +544,7 @@ h3{font-size:clamp(1.1rem,1.1vw,1.3rem)}
 
 .btn-wa:hover{background:transparent;color:var(--copper)}
 
-.btn-3d{box-shadow:0 10px 24px -14px rgba(26,42,58,.9)}
+.btn-3d{box-shadow:0 10px 24px -14px rgba(var(--t-base-rgb),.9)}
 
 .btn-lg{min-height:54px;padding:12px 28px;font-size:1.02rem}
 .btn-sm{min-height:38px;padding:7px 16px;font-size:.88rem}
@@ -532,9 +610,10 @@ h3{font-size:clamp(1.1rem,1.1vw,1.3rem)}
 
 .hero-title{
   margin-top:20px;
-  font-size:clamp(2rem,5.2vw,3.6rem);
+  font-size:clamp(2rem,5.2vw,var(--t-hero-size));
   line-height:1.28;
-  color:var(--ash);
+  color:var(--t-hero-title);
+  font-weight:var(--t-hero-weight);
 }
 
 .hero-accent{
@@ -589,7 +668,7 @@ h3{font-size:clamp(1.1rem,1.1vw,1.3rem)}
   width:100%;
   height:auto;
   max-width:270px;
-  filter:drop-shadow(0 18px 40px rgba(26,42,58,.55));
+  filter:drop-shadow(0 18px 40px rgba(var(--t-base-rgb),.55));
 }
 
 
@@ -677,8 +756,8 @@ h3{font-size:clamp(1.1rem,1.1vw,1.3rem)}
   padding:clamp(14px,1.8vw,20px);
   border:1px solid var(--line-soft);
   border-radius:var(--radius-sm);
-  background:var(--copper);
-  color:var(--navy);
+  background:var(--t-feature-bg);
+  color:var(--t-feature-text);
 }
 
 .feature b{font-size:.98rem}
@@ -1619,8 +1698,8 @@ a.social-btn[href]{cursor:pointer}
   align-items:center;
   padding:clamp(20px,3vw,34px);
   border-radius:var(--radius);
-  background:var(--copper);
-  color:var(--navy);
+  background:var(--t-contact-bg);
+  color:var(--t-contact-text);
 }
 
 .contact-mark{
@@ -1654,6 +1733,8 @@ a.social-btn[href]{cursor:pointer}
   padding:clamp(16px,2vw,22px);
   border:1px solid var(--line-soft);
   border-radius:var(--radius-sm);
+  background:var(--t-info-bg);
+  color:var(--t-info-text);
 }
 
 .info-card h3{font-size:1.05rem}
@@ -1670,8 +1751,8 @@ a.social-btn[href]{cursor:pointer}
 .footer{
   margin-top:clamp(48px,7vw,90px);
   padding-top:clamp(28px,4vw,48px);
-  background:var(--copper);
-  color:var(--navy);
+  background:var(--t-footer-bg);
+  color:var(--t-footer-text);
 }
 
 .footer-inner{
@@ -1730,8 +1811,8 @@ a.social-btn[href]{cursor:pointer}
   inset-inline:0;
   bottom:0;
   z-index:90;
-  background:var(--copper);
-  color:var(--navy);
+  background:var(--t-bar-bg);
+  color:var(--t-bar-text);
   border-top:1px solid var(--navy);
   transform:translateY(110%);
   transition:transform .3s var(--ease);
@@ -1785,7 +1866,7 @@ a.social-btn[href]{cursor:pointer}
   color:var(--navy);
   font-size:.9rem;
   font-weight:700;
-  box-shadow:0 14px 34px -18px rgba(26,42,58,.9);
+  box-shadow:0 14px 34px -18px rgba(var(--t-base-rgb),.9);
   animation:toastIn .25s var(--ease) both;
 }
 
@@ -1944,3 +2025,40 @@ a.social-btn[href]{cursor:pointer}
   .nav,.cart-bar,.toasts,.scroll-progress{display:none}
   .view{display:block !important}
 }
+
+
+
+
+
+/* ==========================================================
+   ربط المظهر بالأجزاء
+   كل جزء بياخد لونه من متغير لوحده، عشان تقدر تخلّي
+   كل جزء بلون مختلف في نفس الصفحة.
+   ========================================================== */
+
+.nav-link{color:var(--t-nav-link)}
+.nav-link:hover{color:var(--t-nav-active-text);background:var(--t-nav-active-bg)}
+.nav-link.is-active{background:var(--t-nav-active-bg);color:var(--t-nav-active-text)}
+.brand-sub{color:var(--t-brand)}
+
+.hero-badge{background:var(--t-hero-badge-bg);color:var(--t-hero-badge-text)}
+.hero-accent{color:var(--t-hero-accent)}
+.hero-lede{color:var(--t-hero-lede)}
+.hero-title{font-family:var(--font-display)}
+
+.eyebrow{color:var(--t-eyebrow)}
+
+.cat-card{background:var(--t-card-bg);border-color:var(--t-card-border)}
+.cat-card h3{color:var(--t-card-title)}
+.cat-card p{color:var(--t-card-text)}
+
+.step{background:var(--t-step-bg);color:var(--t-step-text)}
+
+.cta-strip{background:var(--t-cta-bg);color:var(--t-cta-text)}
+.cta-strip .btn-accent{background:var(--t-cta-btn-bg);color:var(--t-cta-btn-text);border-color:var(--t-cta-btn-bg)}
+.cta-strip .btn-accent:hover{background:transparent;color:var(--t-cta-btn-text)}
+
+.cart-bar .btn-ink{background:var(--t-bar-btn-bg);color:var(--t-bar-btn-text);border-color:var(--t-bar-btn-bg)}
+.cart-bar .btn-outline-ink{background:transparent;color:var(--t-bar-text);border-color:var(--t-bar-text)}
+
+.footer a,.footer h3{color:var(--t-footer-text)}

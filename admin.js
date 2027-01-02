@@ -1,6 +1,6 @@
 /* ==========================================================
    رفيف · admin.js
-   كل كود لوحة الإدارة في ملف واحد: بوابة الشيفرة، تحرير القطع،
+   كل كود لوحة الإدارة في ملف واحد: بوابة الباسورد، تحرير القطع،
    المقاسات الافتراضية، النشر على GitHub، والنسخة الاحتياطية.
    مفيش أي مكتبة خارجية، ومفيش أي حاجة بتتبعت لأي سيرفر غير GitHub.
    ========================================================== */
@@ -19,13 +19,14 @@
 
 /* ==========================================================
    الثوابت
-   مفاتيح التخزين في المتصفح، ومدة الجلسة قبل ما تطلب الشيفرة تاني
+   مفاتيح التخزين في المتصفح، ومدة الجلسة قبل ما تطلب الباسورد تاني
    ========================================================== */
 
   var KEYS = {
     pass: "rafif.admin.pass",
     gh: "rafif.admin.gh",
     draft: "rafif.admin.draft",
+    snap: "rafif.admin.snapshot",
     session: "rafif.admin.session",
     publish: "rafif.admin.publish"
   };
@@ -204,7 +205,9 @@
       },
       categories: Array.isArray(data.categories) ? data.categories : [],
       defaultSizes: Array.isArray(data.defaultSizes) ? data.defaultSizes : [],
-      products: Array.isArray(data.products) ? data.products : []
+      products: Array.isArray(data.products) ? data.products : [],
+      page: data.page && typeof data.page === "object" ? data.page : {},
+      theme: data.theme && typeof data.theme === "object" ? data.theme : {}
     };
 
     clean.products = clean.products.map(function (product, index) {
@@ -233,17 +236,29 @@
     };
   }
 
-  var CATALOGUE = normalize(clone(SOURCE));
+  var DEFAULTS = normalize(clone(SOURCE));
 
-  var PUBLISHED = JSON.stringify(CATALOGUE);
+  var CATALOGUE = normalize(clone(SOURCE));
 
   var editing = null;
 
+  /* آخر نسخة محفوظة على المتصفح. دي المصدر، وبتفضل موجودة بعد النشر كمان،
+     فمفيش أي حفظ بيرجع لطبيعته لو النشر اتأخر أو data.js لسه في الكاش. */
   var draft = read(KEYS.draft, null);
 
   if (draft && draft.data) {
-    CATALOGUE = normalize(draft.data);
+    var draftHasPage = draft.data.page && Object.keys(draft.data.page).length;
+    var sourceHasPage = SOURCE.page && Object.keys(SOURCE.page).length;
+    /* لو النسخة المحلية قديمة ومفيهاش نصوص الصفحة، و data.js الجديد فيه،
+       بنمشي على data.js عشان التحديث ميتلغيش. */
+    if (!draftHasPage && sourceHasPage) draft = null;
+    else CATALOGUE = normalize(draft.data);
   }
+
+  /* آخر نسخة اتنشرت فعلًا على GitHub. */
+  var snap = read(KEYS.snap, null);
+
+  var PUBLISHED = JSON.stringify(snap && snap.data ? normalize(snap.data) : normalize(clone(SOURCE)));
 
   function isDirty() {
     return JSON.stringify(CATALOGUE) !== PUBLISHED;
@@ -281,8 +296,8 @@
 
 
 /* ==========================================================
-   بوابة الشيفرة
-   تخزين الشيفرة مشفّرة بـ PBKDF2-SHA256 وملح عشوائي، والتحقق
+   بوابة الباسورد
+   تخزين الباسورد مشفّرة بـ PBKDF2-SHA256 وملح عشوائي، والتحقق
    منها من غير ما تتخزن نص عادي في أي مكان
    ========================================================== */
 
@@ -341,7 +356,7 @@
     try {
       window.sessionStorage.setItem(KEYS.session, String(Date.now()));
     } catch (error) {
-      /* لو الجلسة مش متاحة، هيطلب الشيفرة كل مرة · مش مشكلة. */
+      /* لو الجلسة مش متاحة، هيطلب الباسورد كل مرة · مش مشكلة. */
     }
   }
 
@@ -380,13 +395,610 @@
     var app = $("#app");
     if (gate) gate.hidden = true;
     if (app) app.hidden = false;
-    renderProducts();
-    renderDefaults();
+    renderAll();
     loadGithubSettings();
     updatePassAge();
     markDirty();
     showDraftBanner();
   }
+
+/* ==========================================================
+   المظهر
+   كل لون وخط في الموقع، مقسوم على أجزاء. التعديل بيتحفظ
+   مع البيانات، وبيتطبق على الموقع وعلى اللوحة نفسها.
+   ========================================================== */
+
+  var THEME_SCHEMA = [
+    { id: "page", title: "الصفحة", rows: [
+      { key: "page-bg", label: "خلفية الصفحة", type: "color" },
+      { key: "page-text", label: "نص الصفحة الأساسي", type: "color" },
+      { key: "body", label: "لون النص العادي", type: "color" },
+      { key: "body-size", label: "حجم النص", type: "size" },
+      { key: "font-body", label: "خط النص", type: "font" }
+    ]},
+    { id: "nav", title: "الشريط العلوي", rows: [
+      { key: "nav-bg", label: "خلفية الشريط", type: "color" },
+      { key: "nav-link", label: "لون اللينكات", type: "color" },
+      { key: "nav-active-bg", label: "خلفية اللينك النشط", type: "color" },
+      { key: "nav-active-text", label: "نص اللينك النشط", type: "color" },
+      { key: "brand", label: "الكلمة اللي جنب اللوجو", type: "color" }
+    ]},
+    { id: "hero", title: "أول الصفحة", rows: [
+      { key: "hero-badge-bg", label: "خلفية الشارة", type: "color" },
+      { key: "hero-badge-text", label: "نص الشارة", type: "color" },
+      { key: "hero-title", label: "العنوان الكبير", type: "color" },
+      { key: "hero-accent", label: "السطر التاني", type: "color" },
+      { key: "hero-lede", label: "الفقرة", type: "color" },
+      { key: "hero-size", label: "حجم العنوان", type: "size" },
+      { key: "hero-weight", label: "وزن العنوان", type: "weight" },
+      { key: "font-display", label: "خط العناوين", type: "font" }
+    ]},
+    { id: "buttons", title: "الأزرار", rows: [
+      { key: "btn-primary-bg", label: "خلفية الزرار الأساسي", type: "color" },
+      { key: "btn-primary-text", label: "نص الزرار الأساسي", type: "color" },
+      { key: "btn-secondary-text", label: "نص الزرار التاني", type: "color" },
+      { key: "btn-secondary-border", label: "حدود الزرار التاني", type: "color" }
+    ]},
+    { id: "headings", title: "العناوين والشرائط الصغيرة", rows: [
+      { key: "heading", label: "لون العناوين", type: "color" },
+      { key: "h2-size", label: "حجم العناوين", type: "size" },
+      { key: "h2-weight", label: "وزن العناوين", type: "weight" },
+      { key: "eyebrow", label: "الشرايط الصغيرة", type: "color" }
+    ]},
+    { id: "cards", title: "كروت الأقسام", rows: [
+      { key: "card-bg", label: "الخلفية", type: "color" },
+      { key: "card-border", label: "الحدود", type: "color" },
+      { key: "card-title", label: "عنوان الكارت", type: "color" },
+      { key: "card-text", label: "نص الكارت", type: "color" }
+    ]},
+    { id: "features", title: "بلاطات المميزات", rows: [
+      { key: "feature-bg", label: "الخلفية", type: "color" },
+      { key: "feature-text", label: "النص", type: "color" }
+    ]},
+    { id: "steps", title: "كروت الخطوات", rows: [
+      { key: "step-bg", label: "الخلفية", type: "color" },
+      { key: "step-text", label: "النص", type: "color" }
+    ]},
+    { id: "cta", title: "شريط الدعوة", rows: [
+      { key: "cta-bg", label: "خلفية الشريط", type: "color" },
+      { key: "cta-text", label: "نص الشريط", type: "color" },
+      { key: "cta-btn-bg", label: "خلفية زرار الشريط", type: "color" },
+      { key: "cta-btn-text", label: "نص زرار الشريط", type: "color" }
+    ]},
+    { id: "bar", title: "شريط الطلب السفلي", rows: [
+      { key: "bar-bg", label: "خلفية الشريط", type: "color" },
+      { key: "bar-text", label: "نص الشريط", type: "color" },
+      { key: "bar-btn-bg", label: "خلفية الأزرار", type: "color" },
+      { key: "bar-btn-text", label: "نص الأزرار", type: "color" }
+    ]},
+    { id: "contact", title: "التواصل", rows: [
+      { key: "contact-bg", label: "خلفية كارت التواصل", type: "color" },
+      { key: "contact-text", label: "نص كارت التواصل", type: "color" },
+      { key: "info-bg", label: "خلفية كروت المعلومات", type: "color" },
+      { key: "info-text", label: "نص كروت المعلومات", type: "color" }
+    ]},
+    { id: "footer", title: "الفوتر", rows: [
+      { key: "footer-bg", label: "الخلفية", type: "color" },
+      { key: "footer-text", label: "النص واللينكات", type: "color" }
+    ]},
+    { id: "admin", title: "لوحة الإدارة", rows: [
+      { key: "admin-bg", label: "خلفية اللوحة", type: "color" },
+      { key: "admin-panel", label: "خلفية الكروت", type: "color" },
+      { key: "admin-text", label: "النص", type: "color" },
+      { key: "admin-accent", label: "لون التمييز", type: "color" }
+    ]}
+  ];
+
+  var THEME_FONTS = ["Cairo", "Ruqaa", "Tahoma", "Arial", "Georgia", "Times New Roman", "system-ui"];
+  var THEME_WEIGHTS = ["400", "600", "700", "800", "900"];
+
+  function themeValue(key) {
+    var theme = CATALOGUE.theme || {};
+    return typeof theme[key] === "string" ? theme[key] : "";
+  }
+
+  function themeSet(key, value) {
+    if (!CATALOGUE.theme) CATALOGUE.theme = {};
+    CATALOGUE.theme[key] = value;
+    applyAdminTheme();
+    markDirty();
+  }
+
+  function hexToRgb(hex) {
+    var value = String(hex || "").replace("#", "").trim();
+    if (value.length === 3) {
+      value = value.charAt(0) + value.charAt(0) + value.charAt(1) + value.charAt(1) + value.charAt(2) + value.charAt(2);
+    }
+    if (!/^[0-9a-fA-F]{6}$/.test(value)) return "";
+    return parseInt(value.slice(0, 2), 16) + "," + parseInt(value.slice(2, 4), 16) + "," + parseInt(value.slice(4, 6), 16);
+  }
+
+  /* بيطبق المظهر على اللوحة نفسها، عشان المعاينة واللوحة يبقوا بنفس الألوان. */
+  function applyAdminTheme() {
+    var root = document.documentElement;
+    var theme = CATALOGUE.theme || {};
+    Object.keys(theme).forEach(function (key) {
+      var value = theme[key];
+      if (typeof value !== "string" || !value.trim()) return;
+      root.style.setProperty("--t-" + key, value.trim());
+    });
+    var accent = hexToRgb(theme["page-text"]);
+    if (accent) root.style.setProperty("--t-accent-rgb", accent);
+    var base = hexToRgb(theme["page-bg"]);
+    if (base) root.style.setProperty("--t-base-rgb", base);
+  }
+
+  function themeRow(row) {
+    var value = themeValue(row.key);
+
+    if (row.type === "color") {
+      var swatch = /^#[0-9a-fA-F]{3,8}$/.test(value) ? value : "#000000";
+      return '' +
+        '<div class="theme-row">' +
+          '<span class="theme-label">' + esc(row.label) + '</span>' +
+          '<input class="theme-swatch" type="color" value="' + swatch + '" data-theme-color="' + row.key + '" aria-label="' + esc(row.label) + '">' +
+          '<input class="input theme-hex" type="text" dir="ltr" value="' + esc(value) + '" data-theme-hex="' + row.key + '" placeholder="#1A2A3A">' +
+        '</div>';
+    }
+
+    if (row.type === "font") {
+      return '' +
+        '<div class="theme-row">' +
+          '<span class="theme-label">' + esc(row.label) + '</span>' +
+          '<select class="input theme-select" data-theme-select="' + row.key + '">' +
+            THEME_FONTS.map(function (font) {
+              return '<option value="' + esc(font) + '"' + (font === value ? " selected" : "") + '>' + esc(font) + '</option>';
+            }).join("") +
+          '</select>' +
+        '</div>';
+    }
+
+    if (row.type === "weight") {
+      return '' +
+        '<div class="theme-row">' +
+          '<span class="theme-label">' + esc(row.label) + '</span>' +
+          '<select class="input theme-select" data-theme-select="' + row.key + '">' +
+            THEME_WEIGHTS.map(function (weight) {
+              return '<option value="' + weight + '"' + (weight === value ? " selected" : "") + '>' + weight + '</option>';
+            }).join("") +
+          '</select>' +
+        '</div>';
+    }
+
+    return '' +
+      '<div class="theme-row">' +
+        '<span class="theme-label">' + esc(row.label) + '</span>' +
+        '<input class="input theme-size" type="text" dir="ltr" value="' + esc(value) + '" data-theme-size="' + row.key + '" placeholder="3.6rem">' +
+      '</div>';
+  }
+
+  function renderThemeEditor() {
+    var box = $("#theme-editor");
+    if (!box) return;
+
+    box.innerHTML = THEME_SCHEMA.map(function (group) {
+      return '' +
+        '<div class="form-card theme-card">' +
+          '<h2><span class="n">◐</span> ' + esc(group.title) +
+            '<button class="btn btn-line theme-reset" type="button" data-theme-reset="' + group.id + '">رجّع الافتراضي</button>' +
+          '</h2>' +
+          '<div class="theme-rows">' + group.rows.map(themeRow).join("") + '</div>' +
+        '</div>';
+    }).join("");
+  }
+
+  function renderThemePreview() {
+    var box = $("#theme-preview");
+    if (!box) return;
+
+    box.innerHTML = '' +
+      '<div class="tp-bar"><span class="tp-link">الرئيسية</span><span class="tp-link tp-on">القطع</span><span class="tp-link">تواصل</span></div>' +
+      '<div class="tp-hero">' +
+        '<span class="tp-badge">بيت تفصيل</span>' +
+        '<b class="tp-title">مرحبًا بكم في رفيف</b>' +
+        '<span class="tp-accent">حيث تُفصَّل على مقاسك</span>' +
+        '<p class="tp-lede">المعاينة دي بتتغير مع كل لون تختاره.</p>' +
+        '<div class="tp-btns"><span class="tp-btn">اختاري قطعتك</span><span class="tp-btn2">اعرفي مقاسك</span></div>' +
+      '</div>' +
+      '<div class="tp-grid">' +
+        '<div class="tp-card"><b>فساتين</b><span>سواريه ويومي</span></div>' +
+        '<div class="tp-feature"><b>مقاسك بالوزن</b><span>مدى واضح</span></div>' +
+        '<div class="tp-step"><b>1</b><span>اختاري القطعة</span></div>' +
+      '</div>' +
+      '<div class="tp-cta"><span>نبدأ إمتى؟</span><i>اختاري قطعتك</i></div>' +
+      '<div class="tp-footer">رفيف · كل الحقوق محفوظة</div>';
+  }
+
+  function defaultTheme() {
+    var theme = {};
+    THEME_SCHEMA.forEach(function (group) {
+      group.rows.forEach(function (row) { theme[row.key] = DEFAULTS.theme[row.key] || ""; });
+    });
+    return theme;
+  }
+
+  function initTheme() {
+    var msg = $("#theme-msg");
+    var resetAll = $("#theme-reset-all");
+
+    document.addEventListener("input", function (event) {
+      var color = event.target.getAttribute && event.target.getAttribute("data-theme-color");
+      var hex = event.target.getAttribute && event.target.getAttribute("data-theme-hex");
+      var size = event.target.getAttribute && event.target.getAttribute("data-theme-size");
+
+      if (color) {
+        themeSet(color, event.target.value);
+        var twin = document.querySelector('[data-theme-hex="' + color + '"]');
+        if (twin) twin.value = event.target.value;
+      }
+      if (hex) {
+        var value = event.target.value.trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(value)) {
+          themeSet(hex, value);
+          var swatch = document.querySelector('[data-theme-color="' + hex + '"]');
+          if (swatch) swatch.value = value;
+        }
+      }
+      if (size) themeSet(size, event.target.value.trim());
+    });
+
+    document.addEventListener("change", function (event) {
+      var select = event.target.getAttribute && event.target.getAttribute("data-theme-select");
+      if (select) themeSet(select, event.target.value);
+    });
+
+    document.addEventListener("click", function (event) {
+      var reset = event.target.closest && event.target.closest("[data-theme-reset]");
+      if (!reset) return;
+      var group = THEME_SCHEMA.filter(function (item) { return item.id === reset.getAttribute("data-theme-reset"); })[0];
+      if (!group) return;
+      group.rows.forEach(function (row) {
+        if (DEFAULTS.theme[row.key] !== undefined) CATALOGUE.theme[row.key] = DEFAULTS.theme[row.key];
+      });
+      renderThemeEditor();
+      applyAdminTheme();
+      markDirty();
+      if (msg) statusLine(msg, "رجّعنا «" + group.title + "» للافتراضي.", "ok");
+    });
+
+    if (resetAll) {
+      resetAll.addEventListener("click", function () {
+        CATALOGUE.theme = defaultTheme();
+        renderThemeEditor();
+        applyAdminTheme();
+        markDirty();
+        if (msg) statusLine(msg, "رجّعنا كل الألوان والخطوط للافتراضي.", "ok");
+      });
+    }
+  }
+
+  function renderTheme() {
+    renderThemeEditor();
+    renderThemePreview();
+    applyAdminTheme();
+  }
+
+/* ==========================================================
+   الأقسام
+   إضافة قسم، تعديل اسمه ووصفه وأيقونته، ومسحه
+   ========================================================== */
+
+  var CAT_ICONS = ["dress", "hanger", "shirt", "thread", "scissors", "bag", "box"];
+
+  function renderCategories() {
+    var box = $("#cat-editor");
+    if (!box) return;
+
+    box.innerHTML = CATALOGUE.categories.map(function (cat, index) {
+      var count = CATALOGUE.products.filter(function (product) { return product.cat === cat.id; }).length;
+      return '' +
+        '<div class="cat-row" data-cat-index="' + index + '">' +
+          '<div class="cat-row-main">' +
+            '<div class="field">' +
+              '<label>اسم القسم</label>' +
+              '<input class="input" data-cat-name="' + index + '" type="text" value="' + esc(cat.name) + '">' +
+            '</div>' +
+            '<div class="field">' +
+              '<label>الوصف</label>' +
+              '<input class="input" data-cat-desc="' + index + '" type="text" value="' + esc(cat.desc || "") + '">' +
+            '</div>' +
+            '<div class="field">' +
+              '<label>الأيقونة</label>' +
+              '<select class="input" data-cat-icon="' + index + '">' + CAT_ICONS.map(function (icon) {
+                return '<option value="' + icon + '"' + (icon === cat.icon ? " selected" : "") + '>' + icon + '</option>';
+              }).join("") + '</select>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cat-row-side">' +
+            '<span class="cat-count">' + count + ' قطعة</span>' +
+            '<button class="btn btn-line" data-cat-del="' + index + '" type="button">امسح القسم</button>' +
+          '</div>' +
+        '</div>';
+    }).join("");
+  }
+
+  function initCategories() {
+    var add = $("#cat-add");
+    var msg = $("#cat-msg");
+
+    if (add) {
+      add.addEventListener("click", function () {
+        var id = "cat" + Date.now();
+        CATALOGUE.categories.push({ id: id, name: "قسم جديد", icon: "hanger", desc: "" });
+        renderCategories();
+        markDirty();
+        if (msg) statusLine(msg, "اتضاف قسم جديد · عدّل اسمه ووصفه.", "ok");
+        var first = document.querySelector('[data-cat-name="' + (CATALOGUE.categories.length - 1) + '"]');
+        if (first) { first.focus(); first.select(); }
+      });
+    }
+
+    document.addEventListener("input", function (event) {
+      var name = event.target.getAttribute && event.target.getAttribute("data-cat-name");
+      var desc = event.target.getAttribute && event.target.getAttribute("data-cat-desc");
+      if (name !== null && name !== undefined) {
+        CATALOGUE.categories[Number(name)].name = event.target.value;
+        markDirty();
+      }
+      if (desc !== null && desc !== undefined) {
+        CATALOGUE.categories[Number(desc)].desc = event.target.value;
+        markDirty();
+      }
+    });
+
+    document.addEventListener("change", function (event) {
+      var icon = event.target.getAttribute && event.target.getAttribute("data-cat-icon");
+      if (icon !== null && icon !== undefined) {
+        CATALOGUE.categories[Number(icon)].icon = event.target.value;
+        markDirty();
+      }
+    });
+
+    document.addEventListener("click", function (event) {
+      var del = event.target.closest && event.target.closest("[data-cat-del]");
+      if (!del) return;
+      var index = Number(del.getAttribute("data-cat-del"));
+      var cat = CATALOGUE.categories[index];
+      if (!cat) return;
+
+      var used = CATALOGUE.products.filter(function (product) { return product.cat === cat.id; }).length;
+      if (used) {
+        if (msg) statusLine(msg, "القسم فيه " + used + " قطعة. انقل القطع لقسم تاني أو امسحها الأول، وبعدين امسح القسم.", "err");
+        return;
+      }
+
+      askConfirm("هتمسح قسم \"" + cat.name + "\" من الموقع. تحب تكمل؟").then(function (yes) {
+        if (!yes) return;
+        CATALOGUE.categories.splice(index, 1);
+        renderCategories();
+        markDirty();
+        if (msg) statusLine(msg, "القسم اتمسح · لسه محتاج تنشر.", "ok");
+      });
+    });
+  }
+
+
+
+
+
+
+
+
+
+
+/* ==========================================================
+   نصوص الصفحة
+   بترسم كل خانة في data.page، وأي تعديل بيتحفظ مع باقي البيانات
+   ========================================================== */
+
+  var PAGE_LABELS = {
+    "meta.title": "عنوان الصفحة في التاب",
+    "meta.description": "وصف الصفحة لمحركات البحث",
+    "brand.sub": "الكلمة اللي جنب اللوجو",
+    "hero.badge": "شارة أول الصفحة",
+    "hero.title": "عنوان الرئيسية",
+    "hero.accent": "السطر التحتاني من العنوان",
+    "hero.lede": "الفقرة تحت العنوان",
+    "hero.cta1": "الزرار الأول",
+    "hero.cta2": "الزرار التاني",
+    "cats.eyebrow": "عنوان صغير · الأقسام",
+    "cats.title": "عنوان الأقسام",
+    "cats.lede": "وصف الأقسام",
+    "steps.eyebrow": "عنوان صغير · الطريقة",
+    "steps.title": "عنوان الطريقة",
+    "steps.lede": "وصف الطريقة",
+    "cta.title": "عنوان شريط الدعوة",
+    "cta.lede": "وصف شريط الدعوة",
+    "cta.button": "زرار شريط الدعوة",
+    "products.eyebrow": "عنوان صغير · القطع",
+    "products.title": "عنوان صفحة القطع",
+    "products.lede": "وصف صفحة القطع",
+    "sizes.eyebrow": "عنوان صغير · المقاسات",
+    "sizes.title": "عنوان صفحة المقاسات",
+    "sizes.lede": "وصف صفحة المقاسات",
+    "sizes.micro": "السطر الصغير تحت أداة الوزن",
+    "contact.eyebrow": "عنوان صغير · التواصل",
+    "contact.title": "عنوان صفحة التواصل",
+    "contact.lede": "وصف صفحة التواصل",
+    "contact.cardTitle": "عنوان كارت التواصل",
+    "contact.cardText": "نص كارت التواصل",
+    "contact.place": "المكان",
+    "contact.hours": "المواعيد",
+    "contact.pay": "الدفع",
+    "social.title": "عنوان السوشيال",
+    "footer.about": "نص الفوتر",
+    "footer.note": "سطر الأسعار في الفوتر",
+    "footer.rights": "سطر الحقوق في الفوتر"
+  };
+
+  function pageSet(path, value) {
+    var parts = path.split(".");
+    var node = CATALOGUE.page;
+    for (var i = 0; i < parts.length - 1; i += 1) {
+      if (!node[parts[i]] || typeof node[parts[i]] !== "object") node[parts[i]] = {};
+      node = node[parts[i]];
+    }
+    node[parts[parts.length - 1]] = value;
+  }
+
+  function pageVal(path) {
+    var parts = path.split(".");
+    var node = CATALOGUE.page || {};
+    for (var i = 0; i < parts.length; i += 1) {
+      if (!node || typeof node !== "object") return "";
+      node = node[parts[i]];
+    }
+    return typeof node === "string" ? node : "";
+  }
+
+  function pageField(path, label, big) {
+    var value = pageVal(path);
+    return '' +
+      '<div class="field' + (big ? " span-2" : "") + '">' +
+        '<label>' + esc(label) + '</label>' +
+        (big
+          ? '<textarea class="input" rows="2" data-page="' + path + '">' + esc(value) + '</textarea>'
+          : '<input class="input" type="text" data-page="' + path + '" value="' + esc(value) + '">') +
+      '</div>';
+  }
+
+  function pageGroup(title, inner) {
+    return '<div class="form-card page-card"><h2><span class="n">¶</span> ' + esc(title) + '</h2>' +
+      '<div class="form-grid">' + inner + '</div></div>';
+  }
+
+  function renderPageEditor() {
+    var box = $("#page-editor");
+    if (!box) return;
+
+    var page = CATALOGUE.page || {};
+    var html = "";
+
+    html += pageGroup("الصفحة نفسها",
+      pageField("meta.title", PAGE_LABELS["meta.title"]) +
+      pageField("meta.description", PAGE_LABELS["meta.description"], true) +
+      pageField("brand.sub", PAGE_LABELS["brand.sub"]));
+
+    html += pageGroup("أول الصفحة",
+      pageField("hero.badge", PAGE_LABELS["hero.badge"]) +
+      pageField("hero.title", PAGE_LABELS["hero.title"]) +
+      pageField("hero.accent", PAGE_LABELS["hero.accent"]) +
+      pageField("hero.lede", PAGE_LABELS["hero.lede"], true) +
+      pageField("hero.cta1", PAGE_LABELS["hero.cta1"]) +
+      pageField("hero.cta2", PAGE_LABELS["hero.cta2"]));
+
+    var trust = (page.hero && page.hero.trust) || [];
+    html += pageGroup("السطر اللي تحت الزراير",
+      trust.map(function (line, index) {
+        return '<div class="field"><label>سطر ' + (index + 1) + '</label>' +
+          '<input class="input" type="text" data-page="hero.trust.' + index + '" value="' + esc(line) + '"></div>';
+      }).join(""));
+
+    var features = page.features || [];
+    html += pageGroup("المميزات الأربعة",
+      features.map(function (item, index) {
+        return '<div class="field"><label>ميزة ' + (index + 1) + ' · العنوان</label>' +
+            '<input class="input" type="text" data-page="features.' + index + '.title" value="' + esc(item.title || "") + '"></div>' +
+          '<div class="field"><label>ميزة ' + (index + 1) + ' · السطر</label>' +
+            '<input class="input" type="text" data-page="features.' + index + '.sub" value="' + esc(item.sub || "") + '"></div>';
+      }).join(""));
+
+    html += pageGroup("الأقسام · العنوان والوصف",
+      pageField("cats.eyebrow", PAGE_LABELS["cats.eyebrow"]) +
+      pageField("cats.title", PAGE_LABELS["cats.title"]) +
+      pageField("cats.lede", PAGE_LABELS["cats.lede"], true));
+
+    var steps = (page.steps && page.steps.items) || [];
+    html += pageGroup("خطوات الشغل",
+      pageField("steps.eyebrow", PAGE_LABELS["steps.eyebrow"]) +
+      pageField("steps.title", PAGE_LABELS["steps.title"]) +
+      pageField("steps.lede", PAGE_LABELS["steps.lede"], true) +
+      steps.map(function (item, index) {
+        return '<div class="field"><label>خطوة ' + (index + 1) + ' · العنوان</label>' +
+            '<input class="input" type="text" data-page="steps.items.' + index + '.title" value="' + esc(item.title || "") + '"></div>' +
+          '<div class="field"><label>خطوة ' + (index + 1) + ' · النص</label>' +
+            '<input class="input" type="text" data-page="steps.items.' + index + '.text" value="' + esc(item.text || "") + '"></div>';
+      }).join(""));
+
+    html += pageGroup("شريط الدعوة",
+      pageField("cta.title", PAGE_LABELS["cta.title"]) +
+      pageField("cta.lede", PAGE_LABELS["cta.lede"]) +
+      pageField("cta.button", PAGE_LABELS["cta.button"]));
+
+    html += pageGroup("صفحة القطع",
+      pageField("products.eyebrow", PAGE_LABELS["products.eyebrow"]) +
+      pageField("products.title", PAGE_LABELS["products.title"]) +
+      pageField("products.lede", PAGE_LABELS["products.lede"], true));
+
+    var notes = (page.sizes && page.sizes.notes) || [];
+    html += pageGroup("صفحة المقاسات",
+      pageField("sizes.eyebrow", PAGE_LABELS["sizes.eyebrow"]) +
+      pageField("sizes.title", PAGE_LABELS["sizes.title"]) +
+      pageField("sizes.lede", PAGE_LABELS["sizes.lede"], true) +
+      pageField("sizes.micro", PAGE_LABELS["sizes.micro"], true) +
+      notes.map(function (item, index) {
+        return '<div class="field"><label>كارت ' + (index + 1) + ' · العنوان</label>' +
+            '<input class="input" type="text" data-page="sizes.notes.' + index + '.title" value="' + esc(item.title || "") + '"></div>' +
+          '<div class="field"><label>كارت ' + (index + 1) + ' · النص</label>' +
+            '<input class="input" type="text" data-page="sizes.notes.' + index + '.text" value="' + esc(item.text || "") + '"></div>';
+      }).join(""));
+
+    html += pageGroup("صفحة التواصل",
+      pageField("contact.eyebrow", PAGE_LABELS["contact.eyebrow"]) +
+      pageField("contact.title", PAGE_LABELS["contact.title"]) +
+      pageField("contact.lede", PAGE_LABELS["contact.lede"], true) +
+      pageField("contact.cardTitle", PAGE_LABELS["contact.cardTitle"]) +
+      pageField("contact.cardText", PAGE_LABELS["contact.cardText"], true) +
+      pageField("contact.place", PAGE_LABELS["contact.place"]) +
+      pageField("contact.hours", PAGE_LABELS["contact.hours"]) +
+      pageField("contact.pay", PAGE_LABELS["contact.pay"], true) +
+      pageField("social.title", PAGE_LABELS["social.title"]));
+
+    html += pageGroup("الفوتر",
+      pageField("footer.about", PAGE_LABELS["footer.about"], true) +
+      pageField("footer.note", PAGE_LABELS["footer.note"], true) +
+      pageField("footer.rights", PAGE_LABELS["footer.rights"]));
+
+    box.innerHTML = html;
+  }
+
+  function initPageEditor() {
+    var save = $("#page-save");
+    var msg = $("#page-msg");
+
+    document.addEventListener("input", function (event) {
+      var path = event.target.getAttribute && event.target.getAttribute("data-page");
+      if (!path) return;
+      pageSet(path, event.target.value);
+      markDirty();
+    });
+
+    if (save) {
+      save.addEventListener("click", function () {
+        markDirty();
+        if (msg) statusLine(msg, "النصوص اتحفظت · لسه محتاجة تنشر عشان تظهر على الموقع.", "ok");
+        toast("نصوص الصفحة اتحفظت", "ok");
+      });
+    }
+  }
+
+  function renderAll() {
+    renderProducts();
+    renderDefaults();
+    renderCategories();
+    renderPageEditor();
+    renderTheme();
+    renderStats();
+  }
+
+
+
+
+
+
+
+
+
 
   function initGate() {
     var form = $("#gate-form");
@@ -402,14 +1014,14 @@
 
     if (has) {
       if (title) title.textContent = "لوحة الإدارة";
-      if (sub) sub.textContent = "اكتب الشيفرة اللي عملتها عشان تدخل.";
-      if (label) label.textContent = "الشيفرة";
+      if (sub) sub.textContent = "اكتب الباسورد اللي عملتها عشان تدخل.";
+      if (label) label.textContent = "الباسورد";
       if (submit) submit.textContent = "افتح اللوحة";
     } else {
-      if (title) title.textContent = "أول مرة · اعمل شيفرة";
-      if (sub) sub.textContent = "مفيش شيفرة متخزنة على المتصفح ده. اختار شيفرة طويلة وسهل تفتكرها.";
-      if (label) label.textContent = "الشيفرة الجديدة";
-      if (submit) submit.textContent = "احفظ الشيفرة وافتح";
+      if (title) title.textContent = "أول مرة · اعمل باسورد";
+      if (sub) sub.textContent = "مفيش باسورد متخزنة على المتصفح ده. اختار باسورد طويلة وسهل تفتكرها.";
+      if (label) label.textContent = "الباسورد الجديدة";
+      if (submit) submit.textContent = "احفظ الباسورد وافتح";
       if (confirmField) confirmField.hidden = false;
       if (confirmInput) confirmInput.setAttribute("autocomplete", "new-password");
     }
@@ -420,7 +1032,7 @@
         var value = $("#gate-pass").value;
 
         if (!value || value.length < 4) {
-          msg.textContent = "الشيفرة قصيرة · أربع حروف على الأقل.";
+          msg.textContent = "الباسورد قصيرة · أربع حروف على الأقل.";
           return;
         }
 
@@ -430,12 +1042,12 @@
             msg.textContent = "الشيفرتين مش زي بعض.";
             return;
           }
-          msg.textContent = "بجهز الشيفرة…";
+          msg.textContent = "بجهز الباسورد…";
           setPass(value).then(function () {
             openSession();
             msg.textContent = "";
             showApp();
-            toast("الشيفرة اتحفظت على المتصفح ده", "ok");
+            toast("الباسورد اتحفظت على المتصفح ده", "ok");
           });
           return;
         }
@@ -443,7 +1055,7 @@
         msg.textContent = "بتأكد…";
         checkPass(value).then(function (ok) {
           if (!ok) {
-            msg.textContent = "الشيفرة غلط.";
+            msg.textContent = "الباسورد غلط.";
             return;
           }
           openSession();
@@ -456,7 +1068,7 @@
     var reset = $("#gate-reset");
     if (reset) {
       reset.addEventListener("click", function () {
-        askConfirm("هتمسح الشيفرة من المتصفح ده وتقدر تحط واحدة جديدة. تحب تكمل؟").then(function (yes) {
+        askConfirm("هتمسح الباسورد من المتصفح ده وتقدر تحط واحدة جديدة. تحب تكمل؟").then(function (yes) {
           if (!yes) return;
           drop(KEYS.pass);
           closeSession();
@@ -497,7 +1109,10 @@
 
   var TABS = [
     { tab: "tab-pieces", panel: "panel-pieces" },
+    { tab: "tab-cats", panel: "panel-cats" },
     { tab: "tab-sizes", panel: "panel-sizes" },
+    { tab: "tab-page", panel: "panel-page" },
+    { tab: "tab-theme", panel: "panel-theme" },
     { tab: "tab-publish", panel: "panel-publish" },
     { tab: "tab-help", panel: "panel-help" }
   ];
@@ -876,7 +1491,7 @@
               '<button class="btn btn-line on-light" id="f-img-clear" type="button">امسح</button>' +
             '</div>' +
             '<input type="file" id="f-img-file" accept="image/*" hidden>' +
-            '<p class="field-hint" id="f-img-hint">الصق رابط صورة، أو ارفع صورة من جهازك: بتترفع للمستودع في assets/uploads والبيانات بتشاور عليها.</p>' +
+            
           '</div>' +
         '</div>' +
 
@@ -1408,7 +2023,16 @@
       "note: ملاحظة اختيارية بتظهر جنب المقاس، سيبها فاضية لو مفيش.",
       "تعديل القسم ده مش بيغيّر مقاسات القطع الموجودة، هو للقطع الجديدة بس."
     ],
-    placeholder: []
+    page: [
+      "إيه ده: كل الكلام المكتوب على صفحات الموقع: العناوين والوصف والزرار والتواصل والفوتر.",
+      "كل خانة ليها مكانها في الصفحة. لو الخانة اتشالت أو فضيت، الموقع بيرجع للنص الأصلي.",
+      "features: بلاطات المميزات. steps.items: خطوات الشغل. sizes.notes: الكروت اللي تحت جدول المقاسات."
+    ],
+    theme: [
+      "إيه ده: ألوان وخطوط الموقع. كل مفتاح هنا بيغذّي متغير CSS بنفس الاسم (page-bg = --t-page-bg).",
+      "الألوان بصيغة #RRGGBB. المقاسات زي 3.6rem أو 34px. الأوزان 400 أو 600 أو 700 أو 800 أو 900.",
+      "لو المفتاح اتشال، الجزء بيرجع للون الافتراضي اللي في style.css."
+    ]
   };
 
   function dataProductBody(product) {
@@ -1432,6 +2056,16 @@
     parts.push([
       indentAll(dataBanner(number++, "بيانات المحل", DATA_BODY.shop), 2),
       '  "shop": ' + dataPad(JSON.stringify(data.shop, null, 2), 2) + ","
+    ].join("\n"));
+
+    parts.push([
+      indentAll(dataBanner(number++, "نصوص الصفحة", DATA_BODY.page), 2),
+      '  "page": ' + dataPad(JSON.stringify(data.page || {}, null, 2), 2) + ","
+    ].join("\n"));
+
+    parts.push([
+      indentAll(dataBanner(number++, "المظهر", DATA_BODY.theme), 2),
+      '  "theme": ' + dataPad(JSON.stringify(data.theme || {}, null, 2), 2) + ","
     ].join("\n"));
 
     parts.push([
@@ -1538,10 +2172,9 @@
           var data = fromDataFile(base64ToUtf8(file.content));
           CATALOGUE = normalize(data);
           PUBLISHED = JSON.stringify(CATALOGUE);
-          drop(KEYS.draft);
-          draft = null;
-          renderProducts();
-          renderDefaults();
+          write(KEYS.snap, { data: CATALOGUE, at: new Date().toISOString() });
+          saveDraft();
+          renderAll();
           updateIndicator();
           showDraftBanner();
           statusLine(msg, "اتقرا من GitHub · اللوحة دلوقتي على آخر نسخة منشورة.", "ok");
@@ -1614,8 +2247,8 @@
       return ghWrite(settings, text, file ? file.sha : null, "تحديث بيانات رفيف من اللوحة");
     }).then(function () {
       PUBLISHED = JSON.stringify(CATALOGUE);
-      drop(KEYS.draft);
-      draft = null;
+      write(KEYS.snap, { data: CATALOGUE, at: new Date().toISOString() });
+      saveDraft();
       write(KEYS.publish, { at: new Date().toISOString() });
       updateIndicator();
       showDraftBanner();
@@ -1637,8 +2270,8 @@
 
 
 /* ==========================================================
-   الشيفرة والأمان
-   تغيير الشيفرة من جوه اللوحة، وذكر عمر الشيفرة الحالية
+   الباسورد والأمان
+   تغيير الباسورد من جوه اللوحة، وذكر عمر الباسورد الحالية
    ========================================================== */
 
   function updatePassAge() {
@@ -1646,16 +2279,16 @@
     var saved = storedPass();
     if (!el) return;
     if (!saved) {
-      el.textContent = "مفيش شيفرة متخزنة على المتصفح ده.";
+      el.textContent = "مفيش باسورد متخزنة على المتصفح ده.";
       return;
     }
     var at = saved.at ? new Date(saved.at) : null;
     if (!at || isNaN(at.getTime())) {
-      el.textContent = "الشيفرة متخزنة على المتصفح ده.";
+      el.textContent = "الباسورد متخزنة على المتصفح ده.";
       return;
     }
     var days = Math.max(0, Math.round((Date.now() - at.getTime()) / 86400000));
-    el.textContent = "الشيفرة متخزنة على المتصفح ده من " + days + " يوم · مشفّرة، مش نص عادي.";
+    el.textContent = "الباسورد متخزنة على المتصفح ده من " + days + " يوم · مشفّرة، مش نص عادي.";
   }
 
   function initSecurity() {
@@ -1676,7 +2309,7 @@
         var again = $("#pass-confirm").value;
 
         if (!next || next.length < 4) {
-          statusLine(msg, "الشيفرة قصيرة · أربع حروف على الأقل.", "err");
+          statusLine(msg, "الباسورد قصيرة · أربع حروف على الأقل.", "err");
           return;
         }
 
@@ -1691,8 +2324,8 @@
           $("#pass-confirm").value = "";
           box.hidden = true;
           updatePassAge();
-          statusLine(msg, "الشيفرة اتغيرت.", "ok");
-          toast("الشيفرة اتغيرت", "ok");
+          statusLine(msg, "الباسورد اتغيرت.", "ok");
+          toast("الباسورد اتغيرت", "ok");
         });
       });
     }
@@ -1742,7 +2375,10 @@
     initTabs();
     initGate();
     initProductEvents();
+    initCategories();
     initDefaults();
+    initPageEditor();
+    initTheme();
     initPublish();
     initSecurity();
     initSearch();

@@ -315,6 +315,190 @@
 
 
   /* ==========================================================
+     المظهر
+     كل لون وخط جاي من قسم theme في data.js، وبيتحط كمتغير CSS
+     على الصفحة نفسها. عشان كده صفحة واحدة تقدر تاخد ألوان
+     كتير في نفس الوقت، وكل جزء ليه لونه.
+     ========================================================== */
+
+  var THEME = (SAVED && SAVED.theme && typeof SAVED.theme === "object") ? SAVED.theme : null;
+
+  function hexToRgb(hex) {
+    var value = String(hex || "").replace("#", "").trim();
+    if (value.length === 3) {
+      value = value.charAt(0) + value.charAt(0) + value.charAt(1) + value.charAt(1) + value.charAt(2) + value.charAt(2);
+    }
+    if (!/^[0-9a-fA-F]{6}$/.test(value)) return "";
+    return parseInt(value.slice(0, 2), 16) + "," + parseInt(value.slice(2, 4), 16) + "," + parseInt(value.slice(4, 6), 16);
+  }
+
+  function applyTheme() {
+    if (!THEME) return;
+    var root = document.documentElement;
+
+    Object.keys(THEME).forEach(function (key) {
+      var value = THEME[key];
+      if (typeof value !== "string" || !value.trim()) return;
+      root.style.setProperty("--t-" + key, value.trim());
+    });
+
+    var accent = hexToRgb(THEME["page-text"]);
+    if (accent) root.style.setProperty("--t-accent-rgb", accent);
+
+    var base = hexToRgb(THEME["page-bg"]);
+    if (base) root.style.setProperty("--t-base-rgb", base);
+  }
+
+
+
+
+
+
+
+
+
+
+  /* ==========================================================
+     نصوص الصفحة
+     الكلام اللي بيتعدل من لوحة الإدارة (قسم «نصوص الصفحة» في data.js).
+     كل خانة ليها مكانها في الصفحة. لو الخانة فاضية أو مش موجودة،
+     النص الأصلي اللي في index.html بيفضل زي ما هو.
+     ========================================================== */
+
+  var PAGE = (SAVED && SAVED.page && typeof SAVED.page === "object") ? SAVED.page : null;
+
+  function pageGet(path) {
+    if (!PAGE) return "";
+    var parts = path.split(".");
+    var node = PAGE;
+    for (var i = 0; i < parts.length; i += 1) {
+      if (!node || typeof node !== "object") return "";
+      node = node[parts[i]];
+    }
+    return typeof node === "string" ? node : "";
+  }
+
+  /* بيغيّر النص وبيسيب الأيقونة أو الشكل اللي جوه العنصر زي ما هو. */
+  function setText(el, value) {
+    if (!el || !value) return;
+    var node = null;
+    for (var i = el.childNodes.length - 1; i >= 0; i -= 1) {
+      var child = el.childNodes[i];
+      if (child.nodeType === 3 && child.nodeValue.trim()) { node = child; break; }
+    }
+    if (node) node.nodeValue = " " + value + " ";
+    else el.textContent = value;
+  }
+
+  /* نفس الحاجة، بس أول نص في العنصر (زي عنوان فيه سطرين). */
+  function setFirstText(el, value) {
+    if (!el || !value) return;
+    for (var i = 0; i < el.childNodes.length; i += 1) {
+      var child = el.childNodes[i];
+      if (child.nodeType === 3 && child.nodeValue.trim()) { child.nodeValue = value; return; }
+    }
+    el.textContent = value;
+  }
+
+  var PAGE_MAP = [
+    ["brand.sub", ".brand-sub"],
+    ["hero.badge", ".hero-badge"],
+    ["hero.lede", ".hero-lede"],
+    ["cats.eyebrow", "#view-home .section-head:nth-of-type(1) .eyebrow"],
+    ["cats.title", "#view-home .section-head:nth-of-type(1) h2"],
+    ["cats.lede", "#view-home .section-head:nth-of-type(1) p"],
+    ["steps.eyebrow", "#view-home .block .eyebrow"],
+    ["steps.title", "#view-home .block h2"],
+    ["steps.lede", "#view-home .block .section-head p"],
+    ["cta.title", ".cta-strip h2"],
+    ["cta.lede", ".cta-strip p"],
+    ["products.eyebrow", "#view-products .page-head .eyebrow"],
+    ["products.title", "#view-products .page-head h1"],
+    ["products.lede", "#view-products .page-head p"],
+    ["sizes.eyebrow", "#view-sizes .page-head .eyebrow"],
+    ["sizes.title", "#view-sizes .page-head h1"],
+    ["sizes.lede", "#view-sizes .page-head p"],
+    ["sizes.micro", "#view-sizes .micro"],
+    ["contact.eyebrow", "#view-contact .page-head .eyebrow"],
+    ["contact.title", "#view-contact .page-head h1"],
+    ["contact.lede", "#view-contact .page-head p"],
+    ["contact.cardTitle", ".contact-text h2"],
+    ["contact.cardText", ".contact-text p"],
+    ["social.title", ".social-title"],
+    ["footer.about", ".footer-brand p"],
+    ["footer.note", ".footer-bottom span:last-child"],
+    ["footer.rights", ".footer-bottom span:first-child"]
+  ];
+
+  function applyPage() {
+    if (!PAGE) return;
+
+    if (PAGE.meta) {
+      if (PAGE.meta.description) {
+        var meta = document.querySelector('meta[name="description"]');
+        if (meta) meta.setAttribute("content", PAGE.meta.description);
+      }
+      if (PAGE.meta.title) TITLES.home = PAGE.meta.title;
+    }
+
+    PAGE_MAP.forEach(function (pair) {
+      var value = pageGet(pair[0]);
+      if (!value) return;
+      var el = document.querySelector(pair[1]);
+      if (!el) return;
+      setText(el, value);
+    });
+
+    var heroTitle = document.querySelector(".hero-title");
+    if (heroTitle && PAGE.hero) {
+      if (PAGE.hero.title) setFirstText(heroTitle, PAGE.hero.title);
+      var accent = heroTitle.querySelector(".hero-accent");
+      if (accent && PAGE.hero.accent) accent.textContent = PAGE.hero.accent;
+    }
+
+    if (PAGE.hero) {
+      var cta1 = document.querySelector(".hero-cta .btn-accent");
+      var cta2 = document.querySelector(".hero-cta .btn-line");
+      setText(cta1, PAGE.hero.cta1);
+      setText(cta2, PAGE.hero.cta2);
+
+      var trust = document.querySelectorAll(".hero-trust span");
+      (PAGE.hero.trust || []).forEach(function (line, index) {
+        if (trust[index]) setText(trust[index], line);
+      });
+    }
+
+    if (PAGE.cta && PAGE.cta.button) setText(document.querySelector(".cta-strip .btn"), PAGE.cta.button);
+
+    var info = document.querySelectorAll("#view-contact .info-card p");
+    if (PAGE.contact) {
+      if (info[0]) setText(info[0], PAGE.contact.place);
+      if (info[1]) setText(info[1], PAGE.contact.hours);
+      if (info[2]) setText(info[2], PAGE.contact.pay);
+    }
+
+    var notes = document.querySelectorAll("#view-sizes .note-card");
+    (PAGE.sizes && PAGE.sizes.notes ? PAGE.sizes.notes : []).forEach(function (note, index) {
+      var card = notes[index];
+      if (!card) return;
+      setText(card.querySelector("h3"), note.title);
+      setText(card.querySelector("p"), note.text);
+    });
+
+    if (PAGE.features && PAGE.features.length) FEATURES = PAGE.features;
+    if (PAGE.steps && PAGE.steps.items && PAGE.steps.items.length) STEPS = PAGE.steps.items;
+  }
+
+
+
+
+
+
+
+
+
+
+  /* ==========================================================
      الأيقونات
      كل أيقونة عبارة عن مسار SVG واحد.
      مفيش إيموجي، عشان الشكل يبقى واحد على كل جهاز.
@@ -2051,6 +2235,9 @@
 
   function init() {
     Cart.load();
+
+    applyTheme();
+    applyPage();
 
     renderCategories();
     renderFeatures();
