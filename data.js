@@ -171,30 +171,36 @@ window.RAFIF_DATA = {
       "cat": "abayas",
       "price": 1500,
       "desc": "ساتان أو كريب مطفي، بقصة بتشد الوسط، والذيل بيتحدد على طولك في البروفة.",
-      "img": "assets/uploads/001-1798836179122.jpg",
+      "img": "assets/uploads/001-1798866537900.jpg",
       "sizes": [
         {
           "label": "Small",
-          "from": 50,
-          "to": 70,
+          "from": 55,
+          "to": 80,
           "note": ""
         },
         {
           "label": "Medium",
-          "from": 70,
-          "to": 90,
+          "from": 80,
+          "to": 100,
           "note": ""
         },
         {
           "label": "Large",
-          "from": 90,
-          "to": 115,
+          "from": 100,
+          "to": 120,
           "note": ""
         },
         {
           "label": "X Large",
-          "from": 115,
+          "from": 120,
           "to": 140,
+          "note": ""
+        },
+        {
+          "label": "XX Large",
+          "from": 140,
+          "to": 165,
           "note": ""
         }
       ]
